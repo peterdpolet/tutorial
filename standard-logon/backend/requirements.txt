@@ -1,3 +1,5 @@
 asgiref==3.13.0
+django-allauth[headless]==65.23.0
 Django==5.2.19
+PyJWT==2.15.1
 sqlparse==0.6.1

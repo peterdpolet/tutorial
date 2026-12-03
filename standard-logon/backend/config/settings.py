@@ -77,6 +77,9 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "allauth",           # django-allauth: registration, login, email verification
+    "allauth.account",
+    "allauth.headless",  # its JSON API, for the Vue front end (no pages of its own)
     "core",     # the shared service layer and the project's own endpoints
     "tracker",  # spadetrack: follows one request through the code (off unless enabled)
 ]
@@ -91,6 +94,7 @@ MIDDLEWARE = [
     # before it decides whether to record the request.
     "tracker.middleware.TrackerMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -177,6 +181,41 @@ DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", "noreply@example.com")
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:5274")
 
 
+# --- Accounts (django-allauth) ----------------------------------------------
+# allauth does the real work: registration, login, logout and email
+# verification. "Headless" means it has no pages of its own, only a JSON API
+# that the Vue front end calls, so every page a person sees is ours.
+
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",             # the admin still logs in with this
+    "allauth.account.auth_backends.AuthenticationBackend",   # allauth's login by email
+]
+
+HEADLESS_ONLY = True             # switch off allauth's own HTML pages
+HEADLESS_CLIENTS = ("browser",)  # Vue runs in a browser: session cookie plus CSRF token
+
+# Log in with the email address; there is no username to remember.
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*"]
+
+# A new account cannot log in until the person has clicked the link we email.
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Standard logon] "
+
+# The pages the emailed links open. They are Vue pages, so they start with
+# FRONTEND_URL. {key} is filled in by allauth. (The password-reset page is
+# built in a later episode; its address is listed now so allauth never has to
+# guess it.)
+HEADLESS_FRONTEND_URLS = {
+    "account_confirm_email": FRONTEND_URL + "/account/verify-email/{key}",
+    "account_reset_password_from_key": FRONTEND_URL + "/account/password/reset/key/{key}",
+    "account_signup": FRONTEND_URL + "/register",
+}
+
+# Our hook into allauth: it marks each step for the tracker (core/adapters.py).
+ACCOUNT_ADAPTER = "core.adapters.AccountAdapter"
+
+
 # --- Tracker (spadetrack) ---------------------------------------------------
 # Off unless TRACKER_ENABLED is set in the environment. Even when on, a request
 # is traced only if it also sends the header  X-Tracker: 1  and the rule below
@@ -192,8 +231,9 @@ TRACKER_ENABLED = env_bool("TRACKER_ENABLED", False)
 TRACKER_AUTHORISE = "tracker.policy.dev_authorise"
 
 # Paths that people who are not logged in may trace (development only). The
-# health check needs no login, so it is the first one we can follow.
-TRACKER_DEV_ANON_PREFIXES = ["/api/health/"]
+# health check needs no login, and neither do sign-up and log-in themselves:
+# nobody is logged in until they have finished.
+TRACKER_DEV_ANON_PREFIXES = ["/api/health/", "/api/auth/"]
 
 # Lets the trace viewer answer read requests without a staff login. Follows
 # DEBUG, so it can never be on in production. It is held shut while the tests
