@@ -1,0 +1,463 @@
+[[code]]
+// Talks to django-allauth's JSON API (mounted by Django at /api/auth/).
+//
+// Two things make a browser login safe, and both are set up here:
+//  1. The session cookie. Django sets it when we log in and the browser sends
+//     it back on every request. Our JavaScript never sees the value.
+//  2. The CSRF token. Django also sets a `csrftoken` cookie. For every request
+//     that changes something (POST, DELETE) we must repeat its value in an
+//     X-CSRFToken header. A page on another site can make the browser send our
+//     cookies, but it cannot read them, so it cannot add the header.
+//     axios does the repeating for us once it knows the cookie and header names.
+import axios from 'axios'
+[[break]]
+const auth = axios.create({
+  baseURL: '/api/auth/browser/v1',
+  xsrfCookieName: 'csrftoken',
+  xsrfHeaderName: 'X-CSRFToken',
+  // allauth answers 400 for a bad form and 401 for "not logged in yet", and
+  // both carry useful JSON. Only a 5xx is a real failure.
+  validateStatus: (status) => status < 500,
+})
+[[break]]
+// GET /config makes Django set the csrftoken cookie. We do it once, before
+// the first call that needs it.
+let csrfReady = null
+function ensureCsrf() {
+  if (!csrfReady) csrfReady = auth.get('/config')
+  return csrfReady
+}
+[[break]]
+// allauth reports problems as {errors: [{param: 'password', message: '...'}]}.
+// We turn that into {password: '...'}; a problem with no field is called `form`.
+function summarise(response) {
+  const body = response.data ?? {}
+  const errors = {}
+  for (const item of body.errors ?? []) errors[item.param ?? 'form'] = item.message
+  return {
+    status: response.status,
+    user: body.data?.user ?? null,
+    data: body.data ?? {},
+    errors,
+    failed: Object.keys(errors).length > 0,
+  }
+}
+[[break]]
+export async function getSession() {
+  await ensureCsrf()
+  return summarise(await auth.get('/auth/session'))
+}
+[[break]]
+export async function signUp(email, password) {
+  await ensureCsrf()
+  return summarise(await auth.post('/auth/signup', { email, password }))
+}
+[[break]]
+export async function logIn(email, password) {
+  await ensureCsrf()
+  return summarise(await auth.post('/auth/login', { email, password }))
+}
+[[break]]
+export async function logOut() {
+  await ensureCsrf()
+  return summarise(await auth.delete('/auth/session'))
+}
+[[break]]
+// The link in the email carries a key. Reading it first lets the page say
+// which address it is about to confirm; posting it confirms the address.
+export async function readVerificationKey(key) {
+  await ensureCsrf()
+  return summarise(
+    await auth.get('/auth/email/verify', { headers: { 'X-Email-Verification-Key': key } }),
+  )
+}
+[[break]]
+export async function verifyEmail(key) {
+  await ensureCsrf()
+  return summarise(await auth.post('/auth/email/verify', { key }))
+}
+[[break]]
+
+[[code]]
+// Who is logged in, in one place every page can read.
+//
+// `session.user` is null when nobody is logged in. `session.ready` is false
+// until we have asked Django once, so the menu and the route guard never act
+// on a guess. The browser holds only the cookie; the truth lives in Django.
+import { reactive } from 'vue'
+import * as api from '@/api/auth.js'
+[[break]]
+export const session = reactive({ ready: false, user: null })
+[[break]]
+export async function loadSession() {
+  const result = await api.getSession()
+  session.user = result.user
+  session.ready = true
+}
+[[break]]
+export async function logIn(email, password) {
+  const result = await api.logIn(email, password)
+  if (result.user) session.user = result.user
+  return result
+}
+[[break]]
+export async function logOut() {
+  await api.logOut()
+  session.user = null
+}
+[[break]]
+
+[[code]]
+<script setup>
+import { ref } from 'vue'
+import * as api from '@/api/auth.js'
+[[break]]
+const email = ref('')
+const password = ref('')
+const errors = ref({})
+const sending = ref(false)
+const sent = ref(false)
+[[break]]
+async function submit() {
+  sending.value = true
+  errors.value = {}
+  try {
+    const result = await api.signUp(email.value, password.value)
+    if (result.failed) {
+      errors.value = result.errors
+    } else {
+      // The account exists but cannot log in until the emailed link is used.
+      sent.value = true
+      password.value = ''
+    }
+  } catch {
+    errors.value = { form: 'The back end did not answer. Is Django running on port 8201?' }
+  } finally {
+    sending.value = false
+  }
+}
+</script>
+[[break]]
+<template>
+  <section class="card narrow">
+    <h1>Register</h1>
+[[break]]
+    <div v-if="sent">
+      <p>
+        Check your email. We sent a link to <strong>{{ email }}</strong> to confirm it is yours.
+        You can log in once you have used it.
+      </p>
+      <p class="muted">
+        While developing, the email is printed in the terminal where Django is running.
+      </p>
+    </div>
+[[break]]
+    <form v-else @submit.prevent="submit">
+      <p v-if="errors.form" class="bad">{{ errors.form }}</p>
+[[break]]
+      <label for="email">Email</label>
+      <input id="email" v-model="email" type="email" autocomplete="email" required />
+      <p v-if="errors.email" class="bad">{{ errors.email }}</p>
+[[break]]
+      <label for="password">Password</label>
+      <input id="password" v-model="password" type="password" autocomplete="new-password" required />
+      <p v-if="errors.password" class="bad">{{ errors.password }}</p>
+[[break]]
+      <button type="submit" :disabled="sending">Create account</button>
+      <p class="muted">Already registered? <RouterLink to="/login">Log in</RouterLink></p>
+    </form>
+  </section>
+</template>
+[[break]]
+
+[[code]]
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import * as api from '@/api/auth.js'
+[[break]]
+const route = useRoute()
+const key = route.params.key
+[[break]]
+// checking -> ready (key is good) | invalid (key is wrong or used up) -> done
+const stage = ref('checking')
+const email = ref('')
+const failure = ref('')
+[[break]]
+onMounted(async () => {
+  try {
+    const result = await api.readVerificationKey(key)
+    if (result.status === 200 && result.data.email) {
+      email.value = result.data.email
+      stage.value = 'ready'
+    } else {
+      stage.value = 'invalid'
+    }
+  } catch {
+    failure.value = 'The back end did not answer. Is Django running on port 8201?'
+    stage.value = 'invalid'
+  }
+})
+[[break]]
+// Opening the link only reads the key. Confirming is a separate click, because
+// some mail programs open links in the background to scan them, and a scan
+// should not be able to confirm an address on the person's behalf.
+async function confirm() {
+  const result = await api.verifyEmail(key)
+  if (result.failed) {
+    failure.value = Object.values(result.errors)[0]
+    stage.value = 'invalid'
+  } else {
+    stage.value = 'done'
+  }
+}
+</script>
+[[break]]
+<template>
+  <section class="card narrow">
+    <h1>Confirm your email</h1>
+    <p v-if="stage === 'checking'">Checking the link...</p>
+[[break]]
+    <div v-else-if="stage === 'ready'">
+      <p>Confirm that <strong>{{ email }}</strong> is your address?</p>
+      <button @click="confirm">Confirm</button>
+    </div>
+[[break]]
+    <div v-else-if="stage === 'done'">
+      <p class="ok">Thank you, {{ email }} is confirmed.</p>
+      <p><RouterLink to="/login">Log in</RouterLink></p>
+    </div>
+[[break]]
+    <div v-else>
+      <p class="bad">{{ failure || 'This link is not valid, or has already been used.' }}</p>
+      <p><RouterLink to="/login">Log in</RouterLink> or <RouterLink to="/register">register again</RouterLink></p>
+    </div>
+  </section>
+</template>
+[[break]]
+
+[[code]]
+<script setup>
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { logIn } from '@/stores/session.js'
+[[break]]
+const route = useRoute()
+const router = useRouter()
+[[break]]
+const email = ref('')
+const password = ref('')
+const errors = ref({})
+const sending = ref(false)
+[[break]]
+// The guard sends people here with ?next=/the/page/they/wanted. Only a path
+// on this site is followed; anything else (https://elsewhere, //elsewhere)
+// could be a link that bounces a freshly logged-in person to a stranger's page.
+function destination() {
+  const next = route.query.next
+  const onThisSite = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
+  return onThisSite ? next : '/account'
+}
+[[break]]
+async function submit() {
+  sending.value = true
+  errors.value = {}
+  try {
+    const result = await logIn(email.value, password.value)
+    if (result.user) {
+      password.value = ''
+      router.push(destination())
+    } else if (result.failed) {
+      errors.value = result.errors
+    } else {
+      // Not an error, but no user either: allauth wants another step.
+      errors.value = { form: 'Please confirm your email address first. Check your inbox for the link.' }
+    }
+  } catch {
+    errors.value = { form: 'The back end did not answer. Is Django running on port 8201?' }
+  } finally {
+    sending.value = false
+  }
+}
+</script>
+[[break]]
+<template>
+  <section class="card narrow">
+    <h1>Log in</h1>
+    <form @submit.prevent="submit">
+      <p v-if="errors.form" class="bad">{{ errors.form }}</p>
+[[break]]
+      <label for="email">Email</label>
+      <input id="email" v-model="email" type="email" autocomplete="email" required />
+      <p v-if="errors.email" class="bad">{{ errors.email }}</p>
+[[break]]
+      <label for="password">Password</label>
+      <input id="password" v-model="password" type="password" autocomplete="current-password" required />
+      <p v-if="errors.password" class="bad">{{ errors.password }}</p>
+[[break]]
+      <button type="submit" :disabled="sending">Log in</button>
+      <p class="muted">New here? <RouterLink to="/register">Register</RouterLink></p>
+    </form>
+  </section>
+</template>
+[[break]]
+
+[[code]]
+<script setup>
+import { useRouter } from 'vue-router'
+import { logOut, session } from '@/stores/session.js'
+[[break]]
+const router = useRouter()
+[[break]]
+async function leave() {
+  await logOut()
+  router.push('/login')
+}
+</script>
+[[break]]
+<template>
+  <!-- v-if: on log out the user is cleared a moment before the router moves
+       us away, and the page must not read an email that is no longer there. -->
+  <section v-if="session.user" class="card narrow">
+    <h1>Your account</h1>
+    <p>Logged in as <strong>{{ session.user.email }}</strong></p>
+    <button @click="leave">Log out</button>
+  </section>
+</template>
+[[break]]
+
+[[overwrite]]
+//- // follows. Pages that do not exist yet use StubView, which names the episode
+
+[[overwrite]]
+// follows. `show` limits a menu entry to people who are logged out ('guest')
+
+[[overwrite]]
+//- // that will build the real one.
+
+[[overwrite]]
+// or logged in ('user'); `requiresLogin` sends everyone else to the log in page.
+
+[[code]]
+import LoginView from '@/views/LoginView.vue'
+import RegisterView from '@/views/RegisterView.vue'
+import VerifyEmailView from '@/views/VerifyEmailView.vue'
+
+[[overwrite]]
+//- import StubView from '@/views/StubView.vue'
+
+[[overwrite]]
+import AccountView from '@/views/AccountView.vue'
+
+[[code]]
+import { loadSession, session } from '@/stores/session.js'
+
+[[overwrite]]
+//- component: StubView,
+
+[[overwrite]]
+component: LoginView,
+
+[[overwrite]]
+//- meta: { label: 'Log in', title: 'Log in', episode: 'Episode 2: logon (session or JWT)' },
+
+[[overwrite]]
+meta: { label: 'Log in', show: 'guest' },
+
+[[overwrite]]
+//- component: StubView,
+
+[[overwrite]]
+component: RegisterView,
+
+[[overwrite]]
+//- meta: { label: 'Register', title: 'Register', episode: 'Episode 2: logon (session or JWT)' },
+
+[[overwrite]]
+meta: { label: 'Register', show: 'guest' },
+
+[[code]]
+  // The page the emailed link opens. No menu entry: nobody browses to it.
+  { path: '/account/verify-email/:key', name: 'verify-email', component: VerifyEmailView },
+
+[[overwrite]]
+//- component: StubView,
+
+[[overwrite]]
+component: AccountView,
+
+[[overwrite]]
+//- meta: { label: 'Account', title: 'Your account', episode: 'Episode 2: logon, with two-factor' },
+
+[[overwrite]]
+meta: { label: 'Account', show: 'user', requiresLogin: true },
+
+[[overwrite]]
+//- .map((route) => ({ name: route.name, path: route.path, label: route.meta.label }))
+
+[[overwrite]]
+.map((route) => ({ name: route.name, path: route.path, label: route.meta.label, show: route.meta.show }))
+
+[[overwrite]]
+//- export default createRouter({
+
+[[overwrite]]
+const router = createRouter({
+
+[[code]]
+// Runs before every page change. The first time, it asks Django who is logged
+// in, so a refresh on /account keeps you there instead of bouncing you out.
+router.beforeEach(async (to) => {
+  if (!session.ready) {
+    try {
+      await loadSession()
+    } catch {
+      session.ready = true // back end down: carry on as logged out
+    }
+  }
+  if (to.meta.requiresLogin && !session.user) {
+    return { name: 'login', query: { next: to.fullPath } }
+  }
+})
+[[break]]
+export default router
+[[break]]
+
+[[code]]
+import { computed } from 'vue'
+
+[[code]]
+import { session } from '@/stores/session.js'
+[[break]]
+// Everyone sees the entries with no `show`; the rest follow the login state.
+const visibleItems = computed(() =>
+  menuItems.filter(
+    (item) => !item.show || (item.show === 'user' ? session.user : !session.user),
+  ),
+)
+
+[[overwrite]]
+//- <RouterLink v-for="item in menuItems" :key="item.name" :to="item.path">
+
+[[overwrite]]
+<RouterLink v-for="item in visibleItems" :key="item.name" :to="item.path">
+
+[[code]]
+/* Forms (log in, register) */
+.narrow { max-width: 26rem; }
+.muted { color: var(--muted); font-size: 0.9rem; }
+[[break]]
+form label { display: block; margin-top: 0.75rem; font-weight: 600; }
+[[break]]
+form input {
+  display: block;
+  width: 100%;
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+[[break]]
+form input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+form button { margin-top: 1rem; }
+[[break]]

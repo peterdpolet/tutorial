@@ -70,9 +70,9 @@ Four more youtube.com searches, same method and same limits (titles only, no vie
 
 Domain for HTTPS; where the front end is built; real email for resets; when to move to Postgres; filming order.
 
-## 17 to 22 Nov 2026: the spadetrack hook and the first EPC (in progress)
+## 17 to 22 Nov 2026: the spadetrack hook and the first EPC (done, tagged `standard-logon-2-spadetrack`)
 
-Next chunk: spadetrack hook, then the first EPC diagram (the health-check flow, Vue to Django to service to database). The hook, the code map, the Vue Flow view, the EPC and both typer scripts are done and pushed to `main`. Still to do: a last dry run in the real recording setup, then tag and push the tag.
+Next chunk: spadetrack hook, then the first EPC diagram (the health-check flow, Vue to Django to service to database). The hook, the code map, the Vue Flow view, the EPC and both typer scripts are done, rehearsed, tagged and pushed.
 
 ### Decisions
 
@@ -106,8 +106,9 @@ Next chunk: spadetrack hook, then the first EPC diagram (the health-check flow, 
 | `2db6452` | Add the typer script for the backend half of the spadetrack hook |
 | `f604bc0` | Add the typer script for the front half of the spadetrack hook |
 | `0fbfbb2` | Add the health-check EPC as an SVG |
+| `2c23094` | Update LOG.md for the typer scripts and the EPC |
 
-`main` was pushed at `2db6452` and `f604bc0` (22 Nov). Not tagged yet.
+Pushed to `main` and tagged `standard-logon-2-spadetrack`.
 
 ### Checked
 
@@ -158,10 +159,65 @@ Next chunk: spadetrack hook, then the first EPC diagram (the health-check flow, 
 - **Git pager.** `git diff` opened `less`, which ignores Ctrl+C. Fixed with `git config --global core.pager cat`.
 - **Downloads.** Files sometimes take a moment to arrive: `ls -lt ~/Downloads | head` shows the newest.
 
+### Carried forward from this chunk
+
+- Optional: a "trace this action" toggle on the Health page so the Vue boxes light up.
+- Parked: back-port the `otp` / `recovery` redaction to `/opt/websites/spadetrack`; add a one-line note to `auth/README.md` about the moved path if wanted.
+- Done later, in chunk 3: the HTMX trace check and the in-page link styling.
+
+## 3 Dec 2026: allauth session login and registration (chunk 3)
+
+Logon A, part one: registration, email confirmation, log in, log out and a guarded Account page, on the Vue front end, using django-allauth's headless API. Planned tag: `standard-logon-3-login-register` (after the typer rehearsal). TOTP comes in a later chunk.
+
+### Decisions
+
+1. **django-allauth headless, browser client.** The session is a Django session cookie plus a CSRF token, so the browser holds no token in JavaScript. Pinned `django-allauth[headless]==65.23.0`, `PyJWT==2.15.1`, and the packages the extra pulls in (`cffi==2.1.1`, `cryptography==51.0.0`, `pycparser==3.12`). A clean venv built from `requirements.txt` gave the same set and `pip check` was clean.
+2. **Email-only login, mandatory email confirmation** by an emailed link. No username. In development the console email backend prints the email in the Django terminal.
+3. **allauth is mounted at `/api/auth/`** (endpoints under `/api/auth/browser/v1/`), so the Vite proxy needed no change. No `accounts/` include is needed without social login.
+4. **Emailed links open Vue pages.** `HEADLESS_FRONTEND_URLS` is built from `FRONTEND_URL`. The verify page reads the key first (GET) and confirms only on a click (POST), so a mail scanner that opens the link cannot confirm an address. The reset-password URL is listed now for a later chunk.
+5. **CSRF in the browser.** `GET /config` sets the `csrftoken` cookie; axios repeats it as `X-CSRFToken` (`xsrfCookieName: 'csrftoken'`, `xsrfHeaderName: 'X-CSRFToken'`). `validateStatus` accepts anything below 500, because allauth uses 400 and 401 as normal answers ("bad form", "one more step").
+6. **`DJANGO_CSRF_TRUSTED_ORIGINS` is needed in development.** The first real browser POST was refused with "Origin checking failed - http://127.0.0.1:5274 does not match any trusted origins". `.env.example` now sets `http://localhost:5274,http://127.0.0.1:5274`. A real `.env` does not pick that up: add the line by hand.
+7. **Tracing allauth.** `core/adapters.py` (`AccountAdapter`, named in `ACCOUNT_ADAPTER`) puts `@traced` on `save_user`, `send_confirmation_mail`, `confirm_email`, `authenticate`, `post_login` and `logout`, with checkpoints `user_created` and `credentials_accepted`. `clean_password` is deliberately NOT traced: the tracker hides a secret by argument name and a positional password is called `arg0`. `/api/auth/` is in `TRACKER_DEV_ANON_PREFIXES` (nobody is logged in until they finish).
+8. **Router guard and menu.** `beforeEach` asks Django once who is logged in. `/account` has `requiresLogin` and sends anonymous visitors to `/login?next=/account`. Only on-site `next` paths are followed (`//evil` is ignored). Menu entries carry `show: 'guest'` or `'user'`.
+9. **No account enumeration.** A second sign-up with the same address gets the same answer as a first one (tested).
+10. **`AccountView` has a `v-if`.** On log out the user is cleared a moment before the router leaves the page; without the guard the page read `null.email` (found by the browser run, not by the unit tests).
+11. **HTMX check.** spadetrack can trace HTMX requests with one attribute, `<body hx-headers='{"X-Tracker": "1"}'>`; the `X-Tracker-Run` id comes back in the response headers. Proved with four tests shaped like HTMX requests and by hand with the real htmx library through the Vite proxy. There is still no HTMX front end.
+12. **Links styled:** links inside a page use the accent colour (visited or not) and darken on hover.
+13. **Two EPCs** in `standard-logon/episodes/03-login-register/`: `epc-register-confirm.svg` and `epc-login-session.svg`, same shapes as the health-check one.
+14. **Three typer scripts**, one per commit (`script-1-backend.txt` 16 blocks, `script-2-frontend.txt` 37, `script-3-links-htmx.txt` 2) and `RUNSHEET.md`. They were generated by diffing each file against its chunk-2 version, and a replay simulator proved each script reproduces the committed files exactly. Each block names its line number as well as the anchor text. New files are typed whole into an empty file.
+15. **Out of scope here:** password reset, two-factor, social login.
+
+### Commits
+
+| Commit | What |
+| --- | --- |
+| `fe9933e` | Add allauth headless sign-up and login (backend, chunk 3a) |
+| `6f3ab0e` | Add Vue register, verify-email, log in, account and log out pages (chunk 3b) |
+| `0c16b4f` | Style in-page links and prove spadetrack can trace HTMX requests (chunk 3c) |
+
+### Checked
+
+- 81 tests, all passing: 64 from before, 13 in `core/tests/test_auth.py` (`SignUpTests` 4, `LoginTests` 5, `CsrfTests` 2, `TracingTests` 2) and 4 in `core/tests/test_htmx_trace.py`.
+- A headless browser run against the real Django and Vite: guard redirect, weak password, unverified login refused, wrong password, emailed link, used link refused, login honouring `next`, refresh keeping the session, log out, `//evil` ignored, no JavaScript errors.
+- Peter's own run in the browser: register, confirm, log in, refresh, log out, all as expected.
+- Typer scripts: replayed on the chunk-2 files by the simulator (identical). NOT yet typed with the real typer.
+
+### Gotchas met
+
+- **Allauth emails each address at most once every three minutes**, remembered in the cache. In tests the cache outlives a test, so the tests clear it first. In production with several workers the cache must be shared (Redis), or the limits apply per worker.
+- **allauth sends the confirmation email after the database commit.** Django's `TestCase` never commits, so the tests wrap sign-up in `captureOnCommitCallbacks(execute=True)`.
+- **Debian's `pip` refuses to install into the system Python** ("externally managed"). Activate the project venv first: `source ../.venv/bin/activate` from `backend`.
+- **A downloaded dotfile (`.env.example`) did not arrive.** Send it under a plain name and `mv` it to the dotted name.
+- **Trace fields:** the traced function's name is stored in `RuntimeEvent.qualname`; `label` holds checkpoint names.
+- **Playwright and the venv:** Playwright is installed for the system Python, so run browser scripts outside the activated venv.
+
 ### Still to do for this chunk
 
-- A last dry run of both scripts in the real recording folder (for the red `//-` line), then tag `standard-logon-2-spadetrack` and push the tag.
-- Check that spadetrack can trace HTMX requests before promising it on camera.
-- Optional: a "trace this action" toggle on the Health page so the Vue boxes light up.
-- Style the in-page links (carried over from chunk 1).
-- Parked: back-port the `otp` / `recovery` redaction to `/opt/websites/spadetrack`; add a one-line note to `auth/README.md` about the moved path if wanted.
+- Rehearse the three scripts in a clean worktree of `standard-logon-2-spadetrack` with the real typer. New for this chunk: switch off Html: Auto Closing Tags in VS Code before typing the `.vue` files (untested; the `diff` loop will show if it matters).
+- Tag `standard-logon-3-login-register` and push the tag.
+
+### Next
+
+- TOTP with `allauth.mfa` (logon A, part two). Then logon B (JWT + TOTP, an assembled pattern, to be said so on camera). Then the HTMX front end, then React if interest justifies it.
+- Deployment episodes. Add a post-quantum TLS check to the TLS episode (OpenSSL 3.5 or later, nginx built against it, the hybrid X25519MLKEM768 group, verify the negotiation). Not app code, and no custom encryption: the "standard tools" rule holds. The real link to app code is the JWT signature algorithm in logon B. Do not claim "quantum-safe".
+- Production notes: shared cache for allauth rate limits; set `DJANGO_CSRF_TRUSTED_ORIGINS` to the real https address.
