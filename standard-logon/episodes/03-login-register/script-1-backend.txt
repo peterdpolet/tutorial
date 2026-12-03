@@ -131,7 +131,6 @@ class AccountAdapter(DefaultAccountAdapter):
     @traced("Log out")
     def logout(self, request):
         return super().logout(request)
-[[break]]
 
 [[code]]
 """
@@ -306,4 +305,3 @@ class TracingTests(TestCase):
         self.assertNotIn(PASSWORD, stored)
         self.assertNotIn(key, stored)
         self.assertNotIn(self.client.cookies["sessionid"].value, stored)
-[[break]]

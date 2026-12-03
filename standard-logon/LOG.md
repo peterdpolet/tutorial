@@ -211,9 +211,21 @@ Logon A, part one: registration, email confirmation, log in, log out and a guard
 - **Trace fields:** the traced function's name is stored in `RuntimeEvent.qualname`; `label` holds checkpoint names.
 - **Playwright and the venv:** Playwright is installed for the system Python, so run browser scripts outside the activated venv.
 
+### Typer rehearsal: what went wrong the first time (Peter, 3 Dec) and the fixes
+
+- Part 1 of the rehearsal reproduced all six back-end files exactly (`diff` printed only `finished`) after the fixes below. The mistakes were in the instructions and the setup, not in the scripts.
+- **Enter then Backspace for the first block** is for a file that auto-indents. In `requirements.txt` the Backspace removed the new line again. Now: Enter once for that file.
+- **Typing into the wrong file.** Blocks are typed wherever the cursor is. The run sheet table now says "(open it first)" at every change of file.
+- **Pressing Enter before a tap** gave blank lines. Typer opens the new line itself.
+- **Red-line pairs.** If the line is not fully selected when you tap, the red text goes on the end of the line (or half the line is left behind). Select with Home then Shift+End, check the shading covers the whole line, and click nothing afterwards.
+- **Focus.** Clicking in the Claude chat during a long block sent the rest of the block there and left corrupted lines. Ask questions after `done`. One block can be retyped on its own: `awk '/^\[\[(code|overwrite)\]\]$/{n++} n==N' script > /tmp/blockN.txt`.
+- **Trailing indent in a new Python file.** The typed final newline left VS Code's auto-indent (eight spaces) and then, once trimmed, no final newline. Fix: turn on **Files: Insert Final Newline**, and the scripts now type new `.py` files without the last `[[break]]`; Ctrl+S adds the newline.
+- **Open the top folder** in VS Code (the repository or the rehearsal copy), not `backend`: the red lines come from the top-level `.vscode`.
+- **A stale `/home/websites/rehearsal` folder** blocked `git worktree add` ("already exists"). Move it aside.
+
 ### Still to do for this chunk
 
-- Rehearse the three scripts in a clean worktree of `standard-logon-2-spadetrack` with the real typer. New for this chunk: switch off Html: Auto Closing Tags in VS Code before typing the `.vue` files (untested; the `diff` loop will show if it matters).
+- Rehearse scripts 2 and 3 with the real typer (script 1 is done and exact), then repeat all three in the real folder with the red lines showing. Switch off Html: Auto Closing Tags in VS Code before typing the `.vue` files (untested; the `diff` loop will show if it matters).
 - Tag `standard-logon-3-login-register` and push the tag.
 
 ### Next

@@ -83,7 +83,6 @@ class HtmxTraceTests(TestCase):
             stored += json.dumps({f.name: str(getattr(event, f.name)) for f in event._meta.fields})
         self.assertGreater(len(stored), 100)
         self.assertNotIn(FAKE_PASSWORD, stored)
-[[break]]
 
 [[code]]
 [[break]]
