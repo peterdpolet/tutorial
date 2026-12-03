@@ -55,6 +55,11 @@ nav a.router-link-exact-active { color: var(--accent); border-bottom-color: var(
 
 main { padding-top: 2rem; padding-bottom: 2rem; }
 
+/* Links inside a page. The menu links above have their own look. */
+main a,
+main a:visited { color: var(--accent); }
+main a:hover { color: var(--ink); }
+
 .card {
   background: #fff;
   border: 1px solid var(--line);
