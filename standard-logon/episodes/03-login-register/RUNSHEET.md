@@ -14,7 +14,7 @@ Three scripts, one per commit of the chunk. The setup and the way a block lands 
 2. **Open the file named in the table before you tap.** A block types wherever the cursor is, even in the wrong file. The table marks every change of file with "(open it first)".
 3. **Never press Enter yourself.** Typer opens the new line. The one exception is the very first block of script 1 (see below).
 4. **A red-line pair is the one time you must NOT click after selecting.** Click the line, press Home, then Shift+End, and look: the shading must cover the whole line from its first character to its last. Then tap at once. Any click or other key after the selection cancels it, and the text is typed at the end of the line instead of replacing it.
-5. **A new file** is created empty first (the `touch` line in each part), opened, clicked into, then tapped. Typer opens a new line before every block except the first block of a run, so every new file after that starts with a **blank first line**: press Ctrl+Home, then Delete once, then Ctrl+S. (The first block of a run has no blank line.)
+5. **A new file** is created empty first (the `touch` line in each part), opened, clicked into, then tapped. Its block is tagged `[[new]]`, which tells typer not to open a line first, so the file starts clean. (This needs the patched `typer.py`; with the old one every new file after the first block of a run starts with a blank first line: Ctrl+Home, Delete.) Press Ctrl+S afterwards.
 6. If a block goes wrong, undo it by hand, then carry on with the next block (a red-line pair, being a replacement, can simply be redone over the damaged line). To retype one block on its own, pull it out of the script (here block 16 of script 1) and run typer on that:
 
 ```
@@ -37,13 +37,14 @@ The first block of that new run gets no opening Enter from typer, so press Enter
 
 - **A stray closing `-->` or `*/`** at the end of what was typed. VS Code adds its own closing text when you type `<!--` or `/*`, and a multi-line comment does not overwrite it. Look at the end of the block and delete it.
 - **A filename changed by autocomplete**, for example `@/api/auth.js` turned into `@/api/AuthenticatorAssertionResponse.js`. Cure: in Settings untick **Editor: Accept Suggestion On Commit Character** and set **Editor: Accept Suggestion On Enter** to off.
-- **A closing line that has lost two spaces of indent** (`} catch {`, `}`, `</section>`, `),`, `.map(...)`). Fix by hand; the `diff` finds them. Cause not yet proven (see LOG).
+- **A closing line that has lost two spaces of indent** (should not happen with `autoIndent` set to `none`) (`} catch {`, `}`, `</section>`, `),`, `.map(...)`). Fix by hand; the `diff` finds them. Cause not yet proven (see LOG).
 - **An extra `>` or a doubled line** at the end of an edited line. Fix by hand.
 
 ## Before you start
 
 1. VS Code: set **Editor: Auto Closing Quotes** and **Editor: Auto Closing Brackets** to **never**.
 2. VS Code, new for this chunk: turn **Html: Auto Closing Tags** off (the `.vue` files are full of tags), and turn **Files: Insert Final Newline** on (a typed Python file ends without a newline, and this adds it when you save).
+   In the `.vscode/settings.json` of the folder you type into, add `"editor.autoIndent": "none"` and `"editor.formatOnType": false`: with them, closing lines (`}`, `</section>`, `),`) keep the indent typer types (checked on `RegisterView.vue`).
    Also turn **Editor: Accept Suggestion On Commit Character** off and **Editor: Accept Suggestion On Enter** off, or autocomplete will rewrite filenames while typer types.
 3. Caps Lock off, Tab Moves Focus off (Ctrl+M toggles it).
 4. Open the **top folder** in VS Code (`/home/websites/rehearsal`, or the real repository folder), not `backend` or `frontend`. The red lines come from the `.vscode` folder at the top, and are not shown if you open a sub-folder.

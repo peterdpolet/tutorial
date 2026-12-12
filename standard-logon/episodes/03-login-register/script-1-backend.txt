@@ -84,7 +84,7 @@ TRACKER_DEV_ANON_PREFIXES = ["/api/health/", "/api/auth/"]
 [[overwrite]]
 DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:5274,http://127.0.0.1:5274
 
-[[code]]
+[[new]]
 """
 Our hook into django-allauth.
 [[break]]
@@ -132,7 +132,7 @@ class AccountAdapter(DefaultAccountAdapter):
     def logout(self, request):
         return super().logout(request)
 
-[[code]]
+[[new]]
 """
 Registration and login, through django-allauth's JSON API.
 [[break]]

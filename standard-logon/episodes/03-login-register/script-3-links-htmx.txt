@@ -1,4 +1,4 @@
-[[code]]
+[[new]]
 """
 Can spadetrack follow an HTMX request?
 [[break]]

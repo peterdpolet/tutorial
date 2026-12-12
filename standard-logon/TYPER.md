@@ -10,6 +10,7 @@ Read from `typer.py` itself:
 - Before **every typed line except the very first of the run**, typer sends Escape, Enter, then Shift+Home, then types the line (with its own leading spaces) over whatever Shift+Home selected. That clears the indent VS Code added after Enter, so lines don't stack up.
 - So **typer always opens a new line itself**. You never press Enter, with one exception: the first block of a run has no opening Enter. Press Enter yourself before that tap (and Backspace too, if the file auto-indents).
 - An **`[[overwrite]]`** block never sends the opening Enter, so it types straight into whatever you have selected. That is how a line is replaced.
+- A **`[[new]]`** block (patched typer, 12 Dec) never sends the opening Enter either. It is for a whole new file typed into an empty editor, so the file does not start with a blank line.
 - Typer switches your keyboard layout to `us` while it runs and back to `gb` at the end, because ydotool assumes US keys.
 - It listens for the Right Ctrl tap on the raw keyboard device, so the tap works whichever window has focus, and the typed text goes to that same window.
 
@@ -20,6 +21,7 @@ Read from `typer.py` itself:
 | a blank line | ends the block. A line of only spaces also counts as blank. |
 | `[[code]]` | first line of a block: type it. The default if there is no tag. |
 | `[[overwrite]]` | type into the current selection (no opening Enter). |
+| `[[new]]` | like `[[code]]` but with no opening Enter: for a whole new file in an empty editor. |
 | `[[narrate]]` | typed as comments (in `edit` mode). Do not use it in a script you check with `diff`. |
 | `[[break]]` | a blank line **inside** a block. |
 | `[[pause:N]]` | from here on, pause N milliseconds after every typed line. `[[pause:0]]` turns it off. Space skips one wait. |
@@ -33,7 +35,7 @@ python3 /home/utilities/typer/typer.py --no-block-separator script.txt
 
 ## 3. The four recipes
 
-1. **New file:** one `[[code]]` block with the whole file. Create the empty file first (`touch`), open it, click in, tap. The file starts with a blank line (see section 6); remove it with Ctrl+Home then Delete.
+1. **New file:** one `[[new]]` block with the whole file. Create the empty file first (`touch`), open it, click in, tap. (With the old typer, or with `[[code]]`, the file starts with a blank line: remove it with Ctrl+Home then Delete.)
 2. **Insert lines:** one `[[code]]` block. Put the cursor at the **end of the line above** where the new lines go (click the line, press End), then tap. Typer opens the new line below.
 3. **Change one line (the red-line pair):** two `[[overwrite]]` blocks.
    - Block A is the old line, with a red prefix (`#-` in Python, text and `.env` files; `//-` in JavaScript and Vue). Select the old line (Home, then Shift+End) and tap. The old line comes back in red, so viewers see what is being replaced.
@@ -83,15 +85,17 @@ Two quick checks while you are mid-way: `git -C <worktree> status --short` shows
 | The file looks right on screen but `diff` says it is unchanged | not saved | Ctrl+S after every file |
 | Text typed in the wrong file or folder | cursor was elsewhere, or the old `auth/` copy of a file | undo or discard that file (`git checkout -- <file>` in the worktree), open the right one, retype the block |
 | Half a line, then junk, partway through a block | you clicked another window (the chat, a terminal) while typer was typing | stop touching anything until `done`. Clear the file and retype that block alone (section 7) |
-| Blank first line in a new file | typer opens a new line even in an empty file | Ctrl+Home, Delete, Ctrl+S |
+| Blank first line in a new file | the block was `[[code]]`, and typer opens a new line even in an empty file | tag the block `[[new]]` (fixed in the patched typer). Otherwise Ctrl+Home, Delete, Ctrl+S |
 | Red-line text added at the **end** of the line, not replacing it | selection was cancelled (a click, a key, or a screenshot between selecting and tapping) | select the whole line including the stray text, tap again |
 | `# he` or part of the red prefix left at the start | Home did not take effect | delete the leftovers by hand |
 | Extra blank lines between blocks | you pressed Enter before a tap | delete them. Typer opens the line itself |
 | First block of a run lands wrong | no opening Enter on the first block | press Enter (and Backspace if the file auto-indents) before that tap |
 | A filename or word changed (`auth.js` became `AuthenticatorAssertionResponse.js`) | autocomplete accepted on a `.` | Settings: Accept Suggestion On Commit Character off, On Enter off. Fix the line by hand |
 | A stray closing `-->` or `*/` at the end | VS Code added its own closer when `<!--` or `/*` was typed | delete it |
-| A closing line is two spaces short (`} catch {`, `</section>`, `),`) | not proven: VS Code re-indents a line that starts with a closing bracket or tag | fix by hand. Try `"editor.autoIndent": "none"` in `.vscode/settings.json` |
+| A closing line is two spaces short (`} catch {`, `</section>`, `),`) | VS Code re-indents a line that starts with a closing bracket or tag | set `"editor.autoIndent": "none"` and `"editor.formatOnType": false` in `.vscode/settings.json`. Checked on `RegisterView.vue`: all four lost indents came out right. Otherwise fix by hand |
 | An extra `>` at the end of an edited tag line | not understood (seen once, in a red-line replacement) | delete it |
+| One letter missing (`emai` for `email`) | typer lost a keystroke (seen once). It types at 20 ms per key | the `diff` finds it. Fix by hand, or raise `--delay` and `--hold` |
+| Your typing appears in the chat window and sends messages | focus was in the chat box when you tapped | Ctrl+C in the typer terminal at once. Click into the editor first, then tap |
 | A block went into the wrong place | tapped with the cursor on the wrong line | undo, check with `git diff`, restart from that block (section 7) |
 | The `#` key gives a backslash after a crash | typer left the layout on `us` | `pkill -INT -f typer.py`, which restores `gb` |
 | `Operation not permitted` or nothing types | ydotoold not running | `systemctl --user status ydotoold` |
@@ -127,14 +131,14 @@ The new run counts from 1, so its counter is always behind the run sheet (here b
 
 - Editor: Auto Closing Quotes and Auto Closing Brackets: **never**.
 - Html: Auto Closing Tags: **off** (the `.vue` files are full of tags).
+- `.vscode/settings.json`: `"editor.autoIndent": "none"` and `"editor.formatOnType": false`.
 - Files: Insert Final Newline: **on**, and new Python files are typed without the last blank line so the save adds the newline.
 - Editor: Accept Suggestion On Commit Character: **off**. Accept Suggestion On Enter: **off**.
 - Caps Lock off. Tab Moves Focus off (Ctrl+M toggles it).
 - Open the **top folder** (the repository root or the worktree), not `backend` or `frontend`.
 - Start typer in a **separate terminal window**, not VS Code's own.
 
-## 9. Open questions (not yet proven)
+## 9. Open questions and what is settled
 
-- **Lost indents on closing lines.** Theory in section 6. Test: set `"editor.autoIndent": "none"` and `"editor.formatOnType": false`, and retype a file that had the problem.
-- **A `[[new]]` tag** in `typer.py` that behaves like `[[overwrite]]` (no opening Enter) would stop new files starting with a blank line. Two small edits: add `new` to `TAG_RE` and to the `is_first_block` test near line 608, then have the generator write `[[new]]` for new files.
-- **The extra `>`** and the stray `-->` look like VS Code auto-pairing, not typer.
+- **Settled (12 Dec):** the lost indents on closing lines stop when `editor.autoIndent` is `none` (checked on one file, `RegisterView.vue`; recheck on the others when the scripts are next typed). The `[[new]]` tag works (checked with a two-block test script: the second file started on line 1 with its indent intact).
+- **Still open:** the extra `>` on a `RouterLink` line (seen once), the stray `-->` after a multi-line `<!--` comment (VS Code auto-pairing, so look at the end of the block), and the occasional dropped keystroke.

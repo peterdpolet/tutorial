@@ -1,4 +1,4 @@
-[[code]]
+[[new]]
 // Talks to django-allauth's JSON API (mounted by Django at /api/auth/).
 //
 // Two things make a browser login safe, and both are set up here:
@@ -78,7 +78,7 @@ export async function verifyEmail(key) {
 }
 [[break]]
 
-[[code]]
+[[new]]
 // Who is logged in, in one place every page can read.
 //
 // `session.user` is null when nobody is logged in. `session.ready` is false
@@ -107,7 +107,7 @@ export async function logOut() {
 }
 [[break]]
 
-[[code]]
+[[new]]
 <script setup>
 import { ref } from 'vue'
 import * as api from '@/api/auth.js'
@@ -170,7 +170,7 @@ async function submit() {
 </template>
 [[break]]
 
-[[code]]
+[[new]]
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -236,7 +236,7 @@ async function confirm() {
 </template>
 [[break]]
 
-[[code]]
+[[new]]
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -302,7 +302,7 @@ async function submit() {
 </template>
 [[break]]
 
-[[code]]
+[[new]]
 <script setup>
 import { useRouter } from 'vue-router'
 import { logOut, session } from '@/stores/session.js'

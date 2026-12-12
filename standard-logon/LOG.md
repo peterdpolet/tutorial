@@ -240,9 +240,17 @@ Run in a fresh `git worktree` of `standard-logon-2-spadetrack` at `/home/website
 - **Two copies of some files.** The old hand-built `auth/` folder has its own `auth.js`; one run started by looking at that one. Collapse `auth` in the tree and check the breadcrumb.
 - **Typer, read from `typer.py`:** before each typed line (except the very first of a run) it sends Escape, Enter, Shift+Home, then types the line with its leading spaces over the selection. That explains the blank first line in a new file (typer opens a new line even in an empty file). The lost indents are not explained: the theory is that VS Code re-indents a line when its first typed character is a closing bracket or tag. Untested fixes to try: `"editor.autoIndent": "none"` and `"editor.formatOnType": false` in `.vscode/settings.json`; and a `[[new]]` tag in typer (like `[[overwrite]]`, no leading Enter) so new files start clean.
 
+### Typer fixes tested (12 Dec, after the tag)
+
+- **`"editor.autoIndent": "none"` (plus `"editor.formatOnType": false`) fixes the lost indents.** Retyped `RegisterView.vue` into the rehearsal copy with the setting on: the only `diff` line left was a dropped keystroke (`emai`), so all four indents that had been lost came out right. Checked on one file only.
+- **`[[new]]` tag added to `/home/utilities/typer/typer.py`** (backup `typer.py.bak3`). Tested with a two-block script: the block after the first typed into an empty file with no blank first line and its leading spaces intact. The generator (`mkscript.py`) now writes `[[new]]` for new files and the three scripts were regenerated; the replay simulator still reproduces every file. The regenerated scripts have not yet been typed with the real typer.
+- **Typing went into the chat window** once, because focus was in the chat box when the tap came. Ctrl+C in the typer terminal stops it. Click into the editor first.
+- **A dropped keystroke** (`emai`) was seen once. The `diff` catches it.
+- `TYPER.md` added: how typer works, the format, the recipes, a symptom table and recovery recipes.
+
 ### Still to do for this chunk
 
-- Try the two untested typer fixes above (autoIndent none; a `[[new]]` tag), then regenerate the scripts if the tag is added.
+- Retype one regenerated script (script 2 is the best test: six new files and the lost-indent cases) with the patched typer and `autoIndent` set to `none`, to prove the regenerated scripts.
 - Tag `standard-logon-3-login-register` and push the tag.
 
 ### Next
