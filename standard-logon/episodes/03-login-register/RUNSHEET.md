@@ -18,7 +18,7 @@ Three scripts, one per commit of the chunk. The setup and the way a block lands 
 6. If a block goes wrong, undo it by hand, then carry on with the next block (a red-line pair, being a replacement, can simply be redone over the damaged line). To retype one block on its own, pull it out of the script (here block 16 of script 1) and run typer on that:
 
 ```
-awk '/^\[\[(code|overwrite)\]\]$/{n++} n==16' script-1-backend.txt > /tmp/block16.txt
+awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n==16' script-1-backend.txt > /tmp/block16.txt
 ```
 
 7. **Save every file (Ctrl+S) as soon as its blocks are done.** An unsaved file looks right on screen and fails the `diff`.
@@ -27,7 +27,7 @@ awk '/^\[\[(code|overwrite)\]\]$/{n++} n==16' script-1-backend.txt > /tmp/block1
 10. **Starting typer part-way through a script.** Typer cannot skip blocks. Extract the blocks you still need (here from block 4 on) and run typer on that; its counter then starts at 1, so it is always three behind the run sheet:
 
 ```
-awk '/^\[\[(code|overwrite)\]\]$/{n++} n>=4' script-1-backend.txt > /tmp/script-1-from-4.txt
+awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n>=4' script-1-backend.txt > /tmp/script-1-from-4.txt
 python3 /home/utilities/typer/typer.py --no-block-separator /tmp/script-1-from-4.txt
 ```
 
@@ -38,7 +38,7 @@ The first block of that new run gets no opening Enter from typer, so press Enter
 - **A stray closing `-->` or `*/`** at the end of what was typed. VS Code adds its own closing text when you type `<!--` or `/*`, and a multi-line comment does not overwrite it. Look at the end of the block and delete it.
 - **A filename changed by autocomplete**, for example `@/api/auth.js` turned into `@/api/AuthenticatorAssertionResponse.js`. Cure: in Settings untick **Editor: Accept Suggestion On Commit Character** and set **Editor: Accept Suggestion On Enter** to off.
 - **A closing line that has lost two spaces of indent** (should not happen with `autoIndent` set to `none`) (`} catch {`, `}`, `</section>`, `),`, `.map(...)`). Fix by hand; the `diff` finds them. Cause not yet proven (see LOG).
-- **An extra `>` or a doubled line** at the end of an edited line. Fix by hand.
+- **An extra `>`** at the end of a replaced tag line (`App.vue` block 36), and **a stray `-->`** after a multi-line `<!--` comment (`AccountView.vue` block 6). Both happen only in `.vue` files and ignore the bracket, quote, surround and auto-indent settings; cause unknown. Delete them by hand (the table says where).
 
 ## Before you start
 
@@ -127,7 +127,7 @@ for f in requirements.txt config/settings.py config/urls.py .env.example core/ad
 | 3 | `frontend/src/views/RegisterView.vue` **(open it first)** | new file | the whole file (61 lines) |
 | 4 | `frontend/src/views/VerifyEmailView.vue` **(open it first)** | new file | the whole file (64 lines) |
 | 5 | `frontend/src/views/LoginView.vue` **(open it first)** | new file | the whole file (64 lines) |
-| 6 | `frontend/src/views/AccountView.vue` **(open it first)** | new file | the whole file (22 lines) |
+| 6 | `frontend/src/views/AccountView.vue` **(open it first)** | new file | the whole file (22 lines). **Then delete the stray `-->` VS Code leaves on the last line** (and the empty line above it), and save |
 | 7 | `frontend/src/router.js` **(open it first)** | line 3: `// follows. Pages that do not exist yet use St...` | the old line back in red |
 | 8 | `frontend/src/router.js` | line 3 | the new line: `// follows. `show` limits a menu entry to peop...` |
 | 9 | `frontend/src/router.js` | line 4: `// that will build the real one.` | the old line back in red |
@@ -157,7 +157,7 @@ for f in requirements.txt config/settings.py config/urls.py .env.example core/ad
 | 33 | `frontend/src/App.vue` **(open it first)** | end of line 1: `<script setup>` | `import { computed } from 'vue'` |
 | 34 | `frontend/src/App.vue` | end of line 3: `import { menuItems } from '@/router.js'` | `import { session } from '@/stores/session.js'` (8 lines) |
 | 35 | `frontend/src/App.vue` | line 19: `<RouterLink v-for="item in menuItems" :key="it...` | the old line back in red |
-| 36 | `frontend/src/App.vue` | line 19 | the new line: `<RouterLink v-for="item in visibleItems" :key=...` |
+| 36 | `frontend/src/App.vue` | line 19 | the new line: `<RouterLink v-for="item in visibleItems" :key=...`. **Then delete the extra `>` at the end of the line** (it ends `>>`), and save |
 | 37 | `frontend/src/style.css` **(open it first)** | the empty line 99 | `/* Forms (log in, register) */` (18 lines) |
 | T | TERMINAL | | `npm run dev` in `frontend`, Django running in another terminal (`python manage.py runserver 8201` in `backend`). Walk through: Register, copy the link from the Django terminal, Confirm, Log in, refresh, Log out. |
 

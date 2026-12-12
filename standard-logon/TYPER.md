@@ -93,7 +93,8 @@ Two quick checks while you are mid-way: `git -C <worktree> status --short` shows
 | A filename or word changed (`auth.js` became `AuthenticatorAssertionResponse.js`) | autocomplete accepted on a `.` | Settings: Accept Suggestion On Commit Character off, On Enter off. Fix the line by hand |
 | A stray closing `-->` or `*/` at the end | VS Code added its own closer when `<!--` or `/*` was typed | delete it |
 | A closing line is two spaces short (`} catch {`, `</section>`, `),`) | VS Code re-indents a line that starts with a closing bracket or tag | set `"editor.autoIndent": "none"` and `"editor.formatOnType": false` in `.vscode/settings.json`. Checked on `RegisterView.vue`: all four lost indents came out right. Otherwise fix by hand |
-| An extra `>` at the end of an edited tag line | not understood (seen once, in a red-line replacement) | delete it |
+| An extra `>` at the end of a replaced tag line (`<RouterLink ...>`) | cause unknown. Seen twice on the same line, so it repeats. Not fixed by `autoSurround: never` (tried) | delete it. The run sheet says where |
+| A stray `-->` after a multi-line `<!--` comment | cause unknown (looks like VS Code closing the comment itself, though the bracket setting is off) | delete it, and any empty line above it |
 | One letter missing (`emai` for `email`) | typer lost a keystroke (seen once). It types at 20 ms per key | the `diff` finds it. Fix by hand, or raise `--delay` and `--hold` |
 | Your typing appears in the chat window and sends messages | focus was in the chat box when you tapped | Ctrl+C in the typer terminal at once. Click into the editor first, then tap |
 | A block went into the wrong place | tapped with the cursor on the wrong line | undo, check with `git diff`, restart from that block (section 7) |
@@ -105,14 +106,14 @@ Two quick checks while you are mid-way: `git -C <worktree> status --short` shows
 **Retype one block on its own.** Typer cannot skip blocks, so extract the one you want (here block 16):
 
 ```
-awk '/^\[\[(code|overwrite)\]\]$/{n++} n==16' script.txt > /tmp/block16.txt
+awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n==16' script.txt > /tmp/block16.txt
 python3 /home/utilities/typer/typer.py --no-block-separator /tmp/block16.txt
 ```
 
 **Restart part-way (here from block 4 to the end):**
 
 ```
-awk '/^\[\[(code|overwrite)\]\]$/{n++} n>=4' script.txt > /tmp/from4.txt
+awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n>=4' script.txt > /tmp/from4.txt
 python3 /home/utilities/typer/typer.py --no-block-separator /tmp/from4.txt
 ```
 
@@ -131,7 +132,7 @@ The new run counts from 1, so its counter is always behind the run sheet (here b
 
 - Editor: Auto Closing Quotes and Auto Closing Brackets: **never**.
 - Html: Auto Closing Tags: **off** (the `.vue` files are full of tags).
-- `.vscode/settings.json`: `"editor.autoIndent": "none"` and `"editor.formatOnType": false`.
+- `.vscode/settings.json`: `"editor.autoIndent": "none"` and `"editor.formatOnType": false`. (`"editor.autoSurround": "never"` is also in the file as a precaution; it did not fix the extra `>`.)
 - Files: Insert Final Newline: **on**, and new Python files are typed without the last blank line so the save adds the newline.
 - Editor: Accept Suggestion On Commit Character: **off**. Accept Suggestion On Enter: **off**.
 - Caps Lock off. Tab Moves Focus off (Ctrl+M toggles it).
@@ -140,5 +141,6 @@ The new run counts from 1, so its counter is always behind the run sheet (here b
 
 ## 9. Open questions and what is settled
 
-- **Settled (12 Dec):** the lost indents on closing lines stop when `editor.autoIndent` is `none` (checked on one file, `RegisterView.vue`; recheck on the others when the scripts are next typed). The `[[new]]` tag works (checked with a two-block test script: the second file started on line 1 with its indent intact).
-- **Still open:** the extra `>` on a `RouterLink` line (seen once), the stray `-->` after a multi-line `<!--` comment (VS Code auto-pairing, so look at the end of the block), and the occasional dropped keystroke.
+- **Settled (12 Dec):** the lost indents on closing lines stop when `editor.autoIndent` is `none`. Retyped in a fresh rehearsal: all of script 2 (six new files, 26 `router.js` blocks, `App.vue`, `style.css`) came out exact apart from the two items below. The `[[new]]` tag works: no new file started with a blank line.
+- **Still open, both only in `.vue` files and both ignoring the bracket, quote, surround and auto-indent settings:** the extra `>` on the `RouterLink` line (block 36 of script 2, repeated), and the stray `-->` after the multi-line comment in `AccountView.vue` (block 6, repeated). Delete by hand; the run sheet marks the blocks. Next idea if they need fixing for good: look at the Vue and HTML extensions' own settings (tag and comment completion), or disable the Vue extension for a recording.
+- **Also seen:** a dropped keystroke (`emai`, once), and an accidental paste (Ctrl+V into the wrong file). The `diff` loop catches both.

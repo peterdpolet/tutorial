@@ -248,9 +248,19 @@ Run in a fresh `git worktree` of `standard-logon-2-spadetrack` at `/home/website
 - **A dropped keystroke** (`emai`) was seen once. The `diff` catches it.
 - `TYPER.md` added: how typer works, the format, the recipes, a symptom table and recovery recipes.
 
+### Regenerated script 2 proven (12 Dec, evening)
+
+Fresh worktree of `standard-logon-2-spadetrack`, patched typer, `autoIndent` none. The whole of script 2 matched the committed files after two hand fixes (the two `.vue` quirks below) and one accidental paste of mine (Ctrl+V of `auth.js` into `VerifyEmailView.vue`, retyped from its block).
+
+- **Settled:** no blank first line in any new file (`[[new]]`); no lost indents (`autoIndent` none); no autocomplete filename changes (commit-character setting).
+- **Not fixed, now marked in the run sheet at their blocks:** the extra `>` at the end of the `RouterLink` line (block 36, seen twice) and the stray `-->` after the `<!--` comment in `AccountView.vue` (block 6). `autoSurround: never` was tried for the `>` and did not help.
+- **Extract command:** the `awk` tag pattern must include `new` (`code|overwrite|new`) or `[[new]]` blocks are skipped. Fixed in the run sheet and `TYPER.md`.
+- **Typer counter after a restart:** run sheet block minus the number skipped. I gave one wrong label mid-run; go by the block number and the file.
+- Scripts 1 and 3 regenerated but not retyped with `[[new]]` (the two new Python files in script 1, one in script 3).
+
 ### Still to do for this chunk
 
-- Retype one regenerated script (script 2 is the best test: six new files and the lost-indent cases) with the patched typer and `autoIndent` set to `none`, to prove the regenerated scripts.
+- Optional: retype the new Python files of scripts 1 and 3 (three files) with `[[new]]` to prove them. Look at the Vue and HTML extension settings for the extra `>` and the stray `-->`.
 - Tag `standard-logon-3-login-register` and push the tag.
 
 ### Next
