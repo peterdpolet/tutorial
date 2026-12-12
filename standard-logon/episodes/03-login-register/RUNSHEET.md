@@ -14,17 +14,37 @@ Three scripts, one per commit of the chunk. The setup and the way a block lands 
 2. **Open the file named in the table before you tap.** A block types wherever the cursor is, even in the wrong file. The table marks every change of file with "(open it first)".
 3. **Never press Enter yourself.** Typer opens the new line. The one exception is the very first block of script 1 (see below).
 4. **A red-line pair is the one time you must NOT click after selecting.** Click the line, press Home, then Shift+End, and look: the shading must cover the whole line from its first character to its last. Then tap at once. Any click or other key after the selection cancels it, and the text is typed at the end of the line instead of replacing it.
-5. **A new file** is created empty (right-click the folder, New File), clicked into, then tapped. No Enter, no Backspace. Press Ctrl+S afterwards.
+5. **A new file** is created empty first (the `touch` line in each part), opened, clicked into, then tapped. Typer opens a new line before every block except the first block of a run, so every new file after that starts with a **blank first line**: press Ctrl+Home, then Delete once, then Ctrl+S. (The first block of a run has no blank line.)
 6. If a block goes wrong, undo it by hand, then carry on with the next block (a red-line pair, being a replacement, can simply be redone over the damaged line). To retype one block on its own, pull it out of the script (here block 16 of script 1) and run typer on that:
 
 ```
 awk '/^\[\[(code|overwrite)\]\]$/{n++} n==16' script-1-backend.txt > /tmp/block16.txt
 ```
 
+7. **Save every file (Ctrl+S) as soon as its blocks are done.** An unsaved file looks right on screen and fails the `diff`.
+8. **Two copies of some files.** The repository also has the old hand-built `auth/` folder, which has its own `auth.js`, `App.vue` and so on. Collapse `auth` in the tree and check the breadcrumb starts with `standard-logon` before you tap.
+9. **Close any autocomplete popup (Escape) before selecting a line.** Escape also cancels a selection, so press it first.
+10. **Starting typer part-way through a script.** Typer cannot skip blocks. Extract the blocks you still need (here from block 4 on) and run typer on that; its counter then starts at 1, so it is always three behind the run sheet:
+
+```
+awk '/^\[\[(code|overwrite)\]\]$/{n++} n>=4' script-1-backend.txt > /tmp/script-1-from-4.txt
+python3 /home/utilities/typer/typer.py --no-block-separator /tmp/script-1-from-4.txt
+```
+
+The first block of that new run gets no opening Enter from typer, so press Enter yourself before the tap, and also Backspace if the file auto-indents (`settings.py` does; a plain text file does not).
+
+## What to look for after a block (things that went wrong in rehearsal)
+
+- **A stray closing `-->` or `*/`** at the end of what was typed. VS Code adds its own closing text when you type `<!--` or `/*`, and a multi-line comment does not overwrite it. Look at the end of the block and delete it.
+- **A filename changed by autocomplete**, for example `@/api/auth.js` turned into `@/api/AuthenticatorAssertionResponse.js`. Cure: in Settings untick **Editor: Accept Suggestion On Commit Character** and set **Editor: Accept Suggestion On Enter** to off.
+- **A closing line that has lost two spaces of indent** (`} catch {`, `}`, `</section>`, `),`, `.map(...)`). Fix by hand; the `diff` finds them. Cause not yet proven (see LOG).
+- **An extra `>` or a doubled line** at the end of an edited line. Fix by hand.
+
 ## Before you start
 
 1. VS Code: set **Editor: Auto Closing Quotes** and **Editor: Auto Closing Brackets** to **never**.
 2. VS Code, new for this chunk: turn **Html: Auto Closing Tags** off (the `.vue` files are full of tags), and turn **Files: Insert Final Newline** on (a typed Python file ends without a newline, and this adds it when you save).
+   Also turn **Editor: Accept Suggestion On Commit Character** off and **Editor: Accept Suggestion On Enter** off, or autocomplete will rewrite filenames while typer types.
 3. Caps Lock off, Tab Moves Focus off (Ctrl+M toggles it).
 4. Open the **top folder** in VS Code (`/home/websites/rehearsal`, or the real repository folder), not `backend` or `frontend`. The red lines come from the `.vscode` folder at the top, and are not shown if you open a sub-folder.
 5. Start typer from this folder in a **separate terminal window** (not VS Code's own), with the separator switched off:
@@ -65,7 +85,7 @@ If `/home/websites/rehearsal` already exists as a plain folder, move it aside fi
 
 # # Part 1: back end (script 1)
 
-`standard-logon/backend/`. After block 2 run `pip install -r requirements.txt`.
+`standard-logon/backend/`. Create the two new files first (in `backend`): `touch core/adapters.py core/tests/test_auth.py`. After block 2 run `pip install -r requirements.txt`.
 
 | # | File | Where the cursor goes | Types |
 | --- | --- | --- | --- |
@@ -97,7 +117,7 @@ for f in requirements.txt config/settings.py config/urls.py .env.example core/ad
 
 # Part 2: front end (script 2)
 
-`standard-logon/frontend/`. Create the `src/stores` folder first (`mkdir src/stores`).
+`standard-logon/frontend/`. Create the folders and the six new files first (in `frontend`): `mkdir -p src/api src/stores && touch src/api/auth.js src/stores/session.js src/views/RegisterView.vue src/views/VerifyEmailView.vue src/views/LoginView.vue src/views/AccountView.vue`
 
 | # | File | Where the cursor goes | Types |
 | --- | --- | --- | --- |
@@ -148,7 +168,7 @@ for f in src/api/auth.js src/stores/session.js src/views/RegisterView.vue src/vi
 
 # Part 3: link styling and the HTMX check (script 3)
 
-Start from this folder. Block 1 is in `backend`, block 2 in `frontend`.
+Start from this folder. Block 1 is in `backend`, block 2 in `frontend`. Create the new file first (in `backend`): `touch core/tests/test_htmx_trace.py`.
 
 | # | File | Where the cursor goes | Types |
 | --- | --- | --- | --- |

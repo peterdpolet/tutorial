@@ -223,9 +223,26 @@ Logon A, part one: registration, email confirmation, log in, log out and a guard
 - **Open the top folder** in VS Code (the repository or the rehearsal copy), not `backend`: the red lines come from the top-level `.vscode`.
 - **A stale `/home/websites/rehearsal` folder** blocked `git worktree add` ("already exists"). Move it aside.
 
+### Second rehearsal (12 Dec): all three scripts proven, with hand fixes
+
+Run in a fresh `git worktree` of `standard-logon-2-spadetrack` at `/home/websites/rehearsal`, with `.vscode` copied into its top folder. Final `diff` of every file against the committed one printed only `finished`.
+
+- **Script 1 (back end): exact, after one repair.** Block 5 (the accounts section) was tapped while the cursor was in the `MIDDLEWARE` list, and my instruction had not made clear which line to start from. Repair: delete the misplaced text, check `git diff` shows only block 3's lines, extract the remaining blocks (`awk ... n>=4`) and restart typer there. A restarted run counts from 1, so it is three behind the run sheet, and its first block needs an opening Enter (and Backspace in an auto-indenting file).
+- **Script 2 (front end): needed hand fixes.** Found by the `diff` loop, not by eye:
+  - blank first line in every new file except the first block of the run;
+  - a stray closing `-->` at the end of `AccountView.vue` (VS Code adds its own when `<!--` is typed);
+  - autocomplete turned `@/api/auth.js` into `@/api/AuthenticatorAssertionResponse.js` in two files (the `.` is a commit character). Cure: Accept Suggestion On Commit Character off, On Enter off;
+  - seven closing lines had lost two spaces of indent (`} catch {`, `} finally {`, `}` in three views, `</section>` in three views, `),` in `App.vue`, `.map(...)` in `router.js`);
+  - an extra `>` at the end of the `RouterLink` line in `App.vue`;
+  - `router.js` and `style.css` looked wrong at first only because they were not saved (Ctrl+S).
+- **Script 3 (HTMX test and link rule): exact.**
+- **Reading `diff`:** `57a58,62` means "after line 57 of the first file add lines 58 to 62 of the second"; `<` lines are only in the first file, `>` only in the second, `c` is a change.
+- **Two copies of some files.** The old hand-built `auth/` folder has its own `auth.js`; one run started by looking at that one. Collapse `auth` in the tree and check the breadcrumb.
+- **Typer, read from `typer.py`:** before each typed line (except the very first of a run) it sends Escape, Enter, Shift+Home, then types the line with its leading spaces over the selection. That explains the blank first line in a new file (typer opens a new line even in an empty file). The lost indents are not explained: the theory is that VS Code re-indents a line when its first typed character is a closing bracket or tag. Untested fixes to try: `"editor.autoIndent": "none"` and `"editor.formatOnType": false` in `.vscode/settings.json`; and a `[[new]]` tag in typer (like `[[overwrite]]`, no leading Enter) so new files start clean.
+
 ### Still to do for this chunk
 
-- Rehearse scripts 2 and 3 with the real typer (script 1 is done and exact), then repeat all three in the real folder with the red lines showing. Switch off Html: Auto Closing Tags in VS Code before typing the `.vue` files (untested; the `diff` loop will show if it matters).
+- Try the two untested typer fixes above (autoIndent none; a `[[new]]` tag), then regenerate the scripts if the tag is added.
 - Tag `standard-logon-3-login-register` and push the tag.
 
 ### Next
