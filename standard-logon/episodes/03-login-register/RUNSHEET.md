@@ -18,7 +18,7 @@ Three scripts, one per commit of the chunk. The setup and the way a block lands 
 6. If a block goes wrong, undo it by hand, then carry on with the next block (a red-line pair, being a replacement, can simply be redone over the damaged line). To retype one block on its own, pull it out of the script (here block 16 of script 1) and run typer on that:
 
 ```
-awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n==16' script-1-backend.txt > /tmp/block16.txt
+awk '/^\[\[(code|overwrite|new|replace:[0-9]+)\]\]$/{n++} n==16' script-1-backend.txt > /tmp/block16.txt
 ```
 
 7. **Save every file (Ctrl+S) as soon as its blocks are done.** An unsaved file looks right on screen and fails the `diff`.
@@ -27,7 +27,7 @@ awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n==16' script-1-backend.txt > /tmp/bl
 10. **Starting typer part-way through a script.** Typer cannot skip blocks. Extract the blocks you still need (here from block 4 on) and run typer on that; its counter then starts at 1, so it is always three behind the run sheet:
 
 ```
-awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n>=4' script-1-backend.txt > /tmp/script-1-from-4.txt
+awk '/^\[\[(code|overwrite|new|replace:[0-9]+)\]\]$/{n++} n>=4' script-1-backend.txt > /tmp/script-1-from-4.txt
 python3 /home/utilities/typer/typer.py --no-block-separator /tmp/script-1-from-4.txt
 ```
 

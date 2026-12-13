@@ -258,6 +258,17 @@ Fresh worktree of `standard-logon-2-spadetrack`, patched typer, `autoIndent` non
 - **Typer counter after a restart:** run sheet block minus the number skipped. I gave one wrong label mid-run; go by the block number and the file.
 - Scripts 1 and 3 regenerated but not retyped with `[[new]]` (the two new Python files in script 1, one in script 3).
 
+### Typer: block replace (13 Dec)
+
+New tag `[[replace:N]]`: the cursor goes on the first old line, typer presses Ctrl+L N times (Expand Line Selection), waits 1.5 seconds so the viewer sees the highlighted lines (`--replace-delay`, Space skips), types the block over the selection with no opening Enter, then presses Enter because the selection swallowed the line break. A bare `[[replace:N]]` deletes N lines (Ctrl+L, then Delete). Installed on the laptop (backups `typer.py.bak4` before the tag, `typer.py.bak5` before the delay).
+
+- Tested in a scratch file (`/tmp/rt`), first without and then with the delay and a red selection colour: replace 4 lines with 1, replace 1 with 1, delete 2. Matched the expected file exactly both times. Peter's verdict on 1.5 seconds: right. (One apparent failure was a missed tap, not a fault.)
+- Red selection colour (`editor.selectionBackground`) proven in the scratch folder only; not yet in the tutorial's `.vscode/settings.json`.
+- Correction to something I said on 12 Dec: `[[overwrite]]` already replaced a multi-line selection if you selected it by hand. `[[replace:N]]` just does the selecting.
+- Not yet tried: with `[[pause:N]]` active, in a `.vue` file, or N bigger than the lines left in the file.
+- The `awk` extract commands in the run sheet and `TYPER.md` now include `replace:N`.
+- The script generator still writes red-line pairs and `DELETE` markers. Teaching it to write `[[replace:N]]` is the next typer job.
+
 ### Still to do for this chunk
 
 - Optional: retype the new Python files of scripts 1 and 3 (three files) with `[[new]]` to prove them. Look at the Vue and HTML extension settings for the extra `>` and the stray `-->`.

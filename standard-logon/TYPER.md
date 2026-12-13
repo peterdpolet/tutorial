@@ -11,6 +11,7 @@ Read from `typer.py` itself:
 - So **typer always opens a new line itself**. You never press Enter, with one exception: the first block of a run has no opening Enter. Press Enter yourself before that tap (and Backspace too, if the file auto-indents).
 - An **`[[overwrite]]`** block never sends the opening Enter, so it types straight into whatever you have selected. That is how a line is replaced.
 - A **`[[new]]`** block (patched typer, 12 Dec) never sends the opening Enter either. It is for a whole new file typed into an empty editor, so the file does not start with a blank line.
+- A **`[[replace:N]]`** block (patched typer, 13 Dec) selects the next N whole lines for you, types over them, and presses Enter at the end. It replaces a block of lines with no manual selection. Between selecting and typing it waits 1.5 seconds so the viewer can see the highlighted lines that are about to go (`--replace-delay MS` changes it, `0` turns it off, Space skips it). A `[[replace:N]]` with no lines under it deletes the N lines.
 - Typer switches your keyboard layout to `us` while it runs and back to `gb` at the end, because ydotool assumes US keys.
 - It listens for the Right Ctrl tap on the raw keyboard device, so the tap works whichever window has focus, and the typed text goes to that same window.
 
@@ -22,6 +23,7 @@ Read from `typer.py` itself:
 | `[[code]]` | first line of a block: type it. The default if there is no tag. |
 | `[[overwrite]]` | type into the current selection (no opening Enter). |
 | `[[new]]` | like `[[code]]` but with no opening Enter: for a whole new file in an empty editor. |
+| `[[replace:N]]` | replace N whole lines, starting at the line the cursor is on. Typer does the selecting (Ctrl+L, N times). With no lines under the tag, it deletes the N lines. |
 | `[[narrate]]` | typed as comments (in `edit` mode). Do not use it in a script you check with `diff`. |
 | `[[break]]` | a blank line **inside** a block. |
 | `[[pause:N]]` | from here on, pause N milliseconds after every typed line. `[[pause:0]]` turns it off. Space skips one wait. |
@@ -33,7 +35,7 @@ Run it with `--no-block-separator`, otherwise typer adds a blank line before eve
 python3 /home/utilities/typer/typer.py --no-block-separator script.txt
 ```
 
-## 3. The four recipes
+## 3. The recipes
 
 1. **New file:** one `[[new]]` block with the whole file. Create the empty file first (`touch`), open it, click in, tap. (With the old typer, or with `[[code]]`, the file starts with a blank line: remove it with Ctrl+Home then Delete.)
 2. **Insert lines:** one `[[code]]` block. Put the cursor at the **end of the line above** where the new lines go (click the line, press End), then tap. Typer opens the new line below.
@@ -41,7 +43,12 @@ python3 /home/utilities/typer/typer.py --no-block-separator script.txt
    - Block A is the old line, with a red prefix (`#-` in Python, text and `.env` files; `//-` in JavaScript and Vue). Select the old line (Home, then Shift+End) and tap. The old line comes back in red, so viewers see what is being replaced.
    - Block B is the new line. Select the same line again and tap.
    - Nothing may happen between selecting and tapping: **any click or other key cancels the selection**, and the text is then typed at the end of the line instead of replacing it.
-4. **Delete lines:** typer cannot delete. Select the lines and press Delete by hand, and say so in the run sheet. (The generator marks these `DELETE`.)
+4. **Replace a block of lines:** one `[[replace:N]]` block, N being the number of OLD lines. Click anywhere on the first old line, then tap. The old lines are highlighted for 1.5 seconds, then vanish and the new ones appear. Afterwards the cursor sits at the start of the line that followed, so click where the next block belongs before tapping again. The new block may be shorter or longer than N.
+5. **Delete lines:** a bare `[[replace:N]]` (nothing under it, then a blank line). Click on the first line to delete, then tap.
+
+The generator does not write `[[replace:N]]` yet. It still produces the red-line pairs and `DELETE` markers (recipe 3, and delete by hand), which work but are slower on camera.
+
+`[[replace:N]]` was tested on 13 Dec in a scratch file, with the red selection colour and the default 1.5 second wait (which felt right: long enough to read, not tedious): replace 4 lines with 1, replace 1 line with 1, delete 2 lines. The result matched the expected file exactly. Not yet tried: with `[[pause:N]]` active, in a `.vue` file, or with N larger than the lines left in the file.
 
 Things that bite when writing a script by hand:
 - A blank line inside code must be `[[break]]`, or the block ends there.
@@ -106,14 +113,14 @@ Two quick checks while you are mid-way: `git -C <worktree> status --short` shows
 **Retype one block on its own.** Typer cannot skip blocks, so extract the one you want (here block 16):
 
 ```
-awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n==16' script.txt > /tmp/block16.txt
+awk '/^\[\[(code|overwrite|new|replace:[0-9]+)\]\]$/{n++} n==16' script.txt > /tmp/block16.txt
 python3 /home/utilities/typer/typer.py --no-block-separator /tmp/block16.txt
 ```
 
 **Restart part-way (here from block 4 to the end):**
 
 ```
-awk '/^\[\[(code|overwrite|new)\]\]$/{n++} n>=4' script.txt > /tmp/from4.txt
+awk '/^\[\[(code|overwrite|new|replace:[0-9]+)\]\]$/{n++} n>=4' script.txt > /tmp/from4.txt
 python3 /home/utilities/typer/typer.py --no-block-separator /tmp/from4.txt
 ```
 
@@ -133,6 +140,7 @@ The new run counts from 1, so its counter is always behind the run sheet (here b
 - Editor: Auto Closing Quotes and Auto Closing Brackets: **never**.
 - Html: Auto Closing Tags: **off** (the `.vue` files are full of tags).
 - `.vscode/settings.json`: `"editor.autoIndent": "none"` and `"editor.formatOnType": false`. (`"editor.autoSurround": "never"` is also in the file as a precaution; it did not fix the extra `>`.)
+- For recordings, make the selection red so the lines about to be replaced are unmistakable. `.vscode/settings.json`: `"workbench.colorCustomizations": {"editor.selectionBackground": "#ff4d4d88", "editor.inactiveSelectionBackground": "#ff4d4d55"}`. It turns every selection red, including the ones in the red-line pair recipe. (Proven in the scratch folder `/tmp/rt` only; not yet added to the tutorial's own settings.)
 - Files: Insert Final Newline: **on**, and new Python files are typed without the last blank line so the save adds the newline.
 - Editor: Accept Suggestion On Commit Character: **off**. Accept Suggestion On Enter: **off**.
 - Caps Lock off. Tab Moves Focus off (Ctrl+M toggles it).
@@ -141,6 +149,7 @@ The new run counts from 1, so its counter is always behind the run sheet (here b
 
 ## 9. Open questions and what is settled
 
+- **Settled (13 Dec):** `[[replace:N]]` works (see recipe 4). It relies on VS Code's default Ctrl+L binding (Expand Line Selection).
 - **Settled (12 Dec):** the lost indents on closing lines stop when `editor.autoIndent` is `none`. Retyped in a fresh rehearsal: all of script 2 (six new files, 26 `router.js` blocks, `App.vue`, `style.css`) came out exact apart from the two items below. The `[[new]]` tag works: no new file started with a blank line.
 - **Still open, both only in `.vue` files and both ignoring the bracket, quote, surround and auto-indent settings:** the extra `>` on the `RouterLink` line (block 36 of script 2, repeated), and the stray `-->` after the multi-line comment in `AccountView.vue` (block 6, repeated). Delete by hand; the run sheet marks the blocks. Next idea if they need fixing for good: look at the Vue and HTML extensions' own settings (tag and comment completion), or disable the Vue extension for a recording.
 - **Also seen:** a dropped keystroke (`emai`, once), and an accidental paste (Ctrl+V into the wrong file). The `diff` loop catches both.
