@@ -1,0 +1,10 @@
+# Extra packages the SERVER needs on top of requirements.txt.
+# Install both:  pip install -r requirements.txt -r requirements-prod.txt
+
+# The production web server (Django's runserver is for development only).
+gunicorn==27.0.1
+
+# The driver Django uses to talk to Postgres. Without it, setting DB_NAME
+# makes Django fail at start-up with an ImportError. The [binary] extra
+# ships a ready-built copy, so no compiler is needed on the server.
+psycopg[binary]==3.3.10
