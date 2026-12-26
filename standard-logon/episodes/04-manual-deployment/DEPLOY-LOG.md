@@ -146,16 +146,21 @@ Symptom at `http://logon.penko.uk/register`: the page loaded, the form submitted
 9. **Browser over HTTPS:** the session cookie from the earlier HTTP login still worked (the log showed `auth/session` 200). Submitting the login form while already signed in gave **409**, and the front end showed the wrong message (see front-end bugs). Logged out and in again: fine.
 10. **Version leak on the redirect:** the port-80 block (written by certbot) answered `Server: nginx/1.28.3 (Ubuntu)`, because `server_tokens off` was only in our 443 block. Ubuntu's `/etc/nginx/nginx.conf` line 22 had `server_tokens build;`. Changed to `off` with `sudo sed -i '22s/server_tokens build;/server_tokens off;/' /etc/nginx/nginx.conf`, `sudo nginx -t`, `sudo systemctl reload nginx`. The header now says just `nginx` everywhere. Setting it once at the top level covers every server block.
 
-## Still to do on the droplet
+## Admin, renewal and tidy-up (26 Dec)
 
-- Test the admin: create a superuser (`manage.py createsuperuser` as `logon` with the env file loaded) and log in at `/admin/` over HTTPS.
-- `sudo certbot renew --dry-run` to prove renewal works (and look at the timer: `systemctl list-timers | grep certbot`).
-- Tidy: remove `/etc/update-motd.d/93-cve-cloud-init` (mitigation checked and working), the leftover `/tmp/jar` and `~/settings.py` on the droplet, the stale "plain HTTP for now" comment in the site file, and the redundant `Nginx HTTP` ufw rule. Delete the test account `curltest@penko.com` (or leave: the droplet is throw-away).
-- Check unattended security updates are on.
-- Deliberate break-and-fix moments to build into the episode: nginx pointed at `/srv` (403), `DJANGO_HTTPS` switched on before the certificate, psycopg missing, `ALLAUTH_TRUSTED_PROXY_COUNT` unset (the signup 403), forgotten `ln -s`.
-- Round two of hardening: code owned by root and read-only to the app user.
-- Remove the `clubforge.penko.uk` DNS record if it is still there. Delete `logon.penko.uk` and the droplet when finished.
-- Then: EPC diagram and run sheet from this log, typer scripts, rehearsal on a fresh droplet from a snapshot, tag the chunk. After that: via GitHub (deploy key), via Docker (each piece above becomes a container), and a short optional episode on automating the baseline with `cloud-init`.
+- **Superuser:** `sudo -u logon bash -c 'set -a; . /etc/standard-logon.env; cd /srv/standard-logon/backend; /srv/standard-logon/venv/bin/python manage.py createsuperuser'` (interactive: username, email, password twice, hidden). The password is typed at the prompt and never pasted anywhere.
+- **Admin over HTTPS** (`https://logon.penko.uk/admin/`): styled page (proves nginx serves `/static/` from `/var/www`), login works (CSRF origin and `Secure` session cookie fine for a plain Django form), and the Users list shows both accounts: the superuser with staff status, and the front-end user whose username allauth derived from the email address. Same database as the API. The admin login page is open to the internet: a "who needs this exposed?" talking point.
+- **Renewal:** `sudo certbot renew --dry-run` simulated renewal succeeded (challenge, firewall and nginx reload all work). `systemctl list-timers | grep certbot` showed `certbot.timer` due next at 03:14 UTC; it runs twice a day and only renews within 30 days of expiry.
+- **Tidy-up:** removed the leftover `/tmp/jar` and `~/settings.py`; removed `/etc/update-motd.d/93-cve-cloud-init` (mitigation checked and working); removed the redundant firewall rule with `sudo ufw delete allow 'Nginx HTTP'` (deleting by NAME removes the IPv4 and IPv6 rules and cannot hit the wrong line after renumbering; `Nginx Full` already covers port 80).
+- **Unattended upgrades:** `/etc/apt/apt.conf.d/20auto-upgrades` has `Update-Package-Lists "1"` and `Unattended-Upgrade "1"`: security updates install daily. They do not reboot by default, so kernel and library updates wait for a restart (check `/var/run/reboot-required`).
+
+## Still to do
+
+- **Droplet, left as it is for now:** round two of hardening (code owned by root and read-only to the app user); remove the `clubforge.penko.uk` DNS record if still there; delete `logon.penko.uk` and the droplet when the chunk is recorded. Delete the test accounts (or leave: throw-away).
+- **Front end (small fix chunk):** Register shows "Check your email" on any response and still has the dev wording; Login shows "confirm your email" for any failure (including 409 already logged in). Handle 400, 401, 403 and 409 separately.
+- **Test:** a backend test that sends `X-Forwarded-For` with the trusted proxy count set, so the 403 cannot come back unnoticed.
+- **Episode material:** six EPCs are committed in this folder (`epc-1` to `epc-6`, generated in house style; the orange hexagon marks the deliberate break). Three gotchas on them are planned, not yet seen: psycopg missing, an `ssl_ecdh_curve` line, key permissions. Prove those on the rehearsal droplet.
+- **Next:** run sheet and typer scripts from this log, rehearse on a fresh droplet from a snapshot, tag the chunk. Then via GitHub (deploy key), via Docker (each piece above becomes a container), and a short optional episode on automating the baseline with `cloud-init`.
 
 ## Ideas for the episode ("things that go wrong")
 
