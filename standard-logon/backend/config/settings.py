@@ -215,6 +215,12 @@ HEADLESS_FRONTEND_URLS = {
 # Our hook into allauth: it marks each step for the tracker (core/adapters.py).
 ACCOUNT_ADAPTER = "core.adapters.AccountAdapter"
 
+# Behind nginx, allauth must be told how many proxies to trust, or it cannot
+# work out the visitor's address (gunicorn on a Unix socket reports none) and
+# refuses with a 403. 0 for the dev server, 1 on the droplet (nginx).
+# nginx appends the real address to X-Forwarded-For; allauth reads that entry.
+ALLAUTH_TRUSTED_PROXY_COUNT = int(env("ALLAUTH_TRUSTED_PROXY_COUNT", "0"))
+
 
 # --- Tracker (spadetrack) ---------------------------------------------------
 # Off unless TRACKER_ENABLED is set in the environment. Even when on, a request
