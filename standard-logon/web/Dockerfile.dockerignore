@@ -1,0 +1,9 @@
+# Keep the build context small and clean: send only what web/Dockerfile needs.
+# Ignore everything, then allow back the two folders it copies from.
+*
+!frontend
+!web
+
+# Leftovers inside frontend/ that must not go into the image.
+frontend/node_modules
+frontend/dist

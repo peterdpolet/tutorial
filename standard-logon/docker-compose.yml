@@ -1,0 +1,62 @@
+# standard-logon in containers. Run from the standard-logon folder.
+# Each service replaces something we installed by hand on the droplet:
+#   db       replaces Postgres installed with apt
+#   backend  replaces gunicorn under systemd
+#   web      replaces nginx, and the folders under /var/www
+name: standard-logon
+
+services:
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    # Reads POSTGRES_DB, POSTGRES_USER and POSTGRES_PASSWORD on its first start
+    # and creates that database and user. Later starts ignore them.
+    env_file: .env.docker
+    volumes:
+      # The data lives in a named volume, so it outlives the container.
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # "Is Postgres ready to accept connections?" The doubled $$ stops Compose
+      # replacing the variable itself; the container's shell does that.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # No "ports:" on purpose. Nothing outside the Docker network can reach
+    # the database. Only the other containers can.
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env.docker
+    depends_on:
+      db:
+        condition: service_healthy   # wait until Postgres says it is ready
+    volumes:
+      # Shared with nginx. collectstatic fills it, nginx serves it.
+      - static:/app/staticfiles
+    # No "ports:" here either. nginx reaches this by its service name.
+
+  web:
+    build:
+      # The context is this whole folder, because the image needs the Vue code
+      # (frontend/) and the nginx files (web/). web/Dockerfile.dockerignore
+      # keeps everything else out.
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      # Only this machine can reach it. On a server we publish 80 and 443 to
+      # the world, and remember that Docker's published ports go around ufw.
+      - "127.0.0.1:8090:80"
+    volumes:
+      # The same volume the backend fills, read-only here. nginx can serve
+      # these files but cannot change them.
+      - static:/srv/static:ro
+
+volumes:
+  db-data:
+  static:

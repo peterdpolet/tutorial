@@ -1,0 +1,19 @@
+# Files that must NOT be copied into the backend image.
+
+# Real secrets and local settings. Anything copied into an image travels with
+# every copy of it. The container gets its settings from an env file at run time.
+.env
+.env.*
+!.env.example
+
+# The development database (real accounts and sessions).
+db.sqlite3
+
+# Local tooling and build leftovers.
+__pycache__/
+*.pyc
+.venv/
+venv/
+staticfiles/
+.git/
+.gitignore
